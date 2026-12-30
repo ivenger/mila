@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#103e35" />
+  <title>Mila Voice Notes</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="192.png" />
+  <link rel="stylesheet" href="style.css" />
+  <header>
+    <strong><img src="192.png" width="38" alt="" />Mila</strong
+    ><button id="install">Install app</button>
+  </header>
+  <main>
+    <p id="help" hidden>
+      On iPhone, open in Safari and choose Share → Add to Home Screen. On
+      Android, use Chrome’s menu → Install app or Add to Home screen. Open Mila
+      from the home screen before downloading the model.
+    </p>
+    <section>
+      <label
+        >Recording language
+        <select id="language">
+          <option value="english">English</option>
+          <option value="hebrew">עברית</option>
+        </select></label
+      >
+      <button id="mic" disabled><span></span> <b>Record</b></button>
+      <output id="timer">00:00</output>
+      <button id="importAudio" disabled>Choose audio file</button>
+      <input id="file" hidden type="file" accept="audio/*" />
+    </section>
+    <article>
+      <h2>On-device transcription</h2>
+      <p>
+        Whisper Tiny · English and Hebrew<br />Audio stays on this device. Keep
+        Mila open while recording and processing.
+      </p>
+      <button id="load">Download model (~42 MB)</button>
+      <p role="status" id="status"></p>
+    </article>
+    <article id="note" hidden>
+      <h2>Latest note</h2>
+      <audio controls></audio>
+      <a id="save">Save audio</a>
+      <textarea dir="auto" aria-label="Transcript" rows="6"></textarea>
+      <button id="copy">Copy text</button>
+      <button id="clear">Delete note</button>
+      <p>
+        Only the latest transcript is saved here. Save audio before closing or
+        starting another note.
+      </p>
+    </article>
+  </main>
+  <script type="module" src="app.js"></script>
+</html>

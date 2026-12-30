@@ -1,0 +1,178 @@
+const $ = (id) => document.getElementById(id)
+const mic = $('mic'),
+  load = $('load'),
+  status = $('status')
+const transcript = document.querySelector('textarea')
+const audio = document.querySelector('audio')
+let promptInstall,
+  worker,
+  recorder,
+  timer,
+  ready = false
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {
+    $('help').hidden = false
+    $('help').textContent = 'Offline setup failed. Reload online to retry.'
+  })
+}
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault()
+  promptInstall = event
+})
+$('install').hidden =
+  matchMedia('(display-mode: standalone)').matches ||
+  navigator.standalone === true
+$('install').onclick = async () => {
+  if (!promptInstall) return ($('help').hidden = !$('help').hidden)
+  await promptInstall.prompt()
+  promptInstall = null
+}
+
+function busy(value) {
+  mic.disabled = $('importAudio').disabled = value || !ready
+  $('language').disabled = load.disabled = $('clear').disabled = value
+}
+function fail(message) {
+  status.textContent = message
+  busy(false)
+}
+function saveText() {
+  try {
+    localStorage.setItem('mila.latest', transcript.value)
+  } catch {
+    status.textContent = 'Storage unavailable. Copy your text before closing.'
+  }
+}
+try {
+  transcript.value = localStorage.getItem('mila.latest') || ''
+  $('note').hidden = !transcript.value
+} catch {}
+transcript.oninput = saveText
+function clearNote() {
+  if (audio.src) URL.revokeObjectURL(audio.src)
+  audio.removeAttribute('src')
+  audio.hidden = $('save').hidden = $('note').hidden = true
+  transcript.value = ''
+  saveText()
+}
+audio.hidden = $('save').hidden = true
+$('clear').onclick = clearNote
+$('copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(transcript.value)
+    status.textContent = 'Copied.'
+  } catch {
+    transcript.select()
+  }
+}
+
+function start() {
+  busy(true)
+  status.textContent = 'Preparing Whisper…'
+  worker?.terminate()
+  worker = new Worker('./worker.js', { type: 'module' })
+  worker.onerror = () => {
+    ready = false
+    load.hidden = false
+    fail('Could not start Whisper. Reload online and try again.')
+  }
+  worker.onmessage = ({ data }) => {
+    if (data.progress) return (status.textContent = data.progress)
+    if (data.error) return fail('Processing failed. ' + data.error)
+    if (data.ready) {
+      ready = true
+      load.hidden = true
+      status.textContent = 'Ready to record'
+      try {
+        localStorage.setItem('mila.tiny', 'loaded')
+      } catch {}
+    } else {
+      transcript.value = data.text
+      status.textContent = data.text ? 'Transcript ready' : 'No speech detected'
+      saveText()
+    }
+    busy(false)
+  }
+  worker.postMessage({})
+}
+load.onclick = start
+try {
+  if (localStorage.getItem('mila.tiny')) start()
+} catch {}
+
+async function processAudio(blob) {
+  busy(true)
+  status.textContent = 'Decoding audio…'
+  try {
+    const context = new OfflineAudioContext(1, 1, 16000)
+    const buffer = await context.decodeAudioData(await blob.arrayBuffer())
+    const samples = new Float32Array(buffer.length)
+    for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+      const input = buffer.getChannelData(channel)
+      for (let i = 0; i < input.length; i++)
+        samples[i] += input[i] / buffer.numberOfChannels
+    }
+    clearNote()
+    audio.src = $('save').href = URL.createObjectURL(blob)
+    $('save').download =
+      blob.name ||
+      'Mila-' + Date.now() + (blob.type.includes('mp4') ? '.m4a' : '.webm')
+    audio.hidden = $('save').hidden = $('note').hidden = false
+    status.textContent = 'Transcribing on this device…'
+    worker.postMessage({ samples, language: $('language').value }, [
+      samples.buffer,
+    ])
+  } catch {
+    fail('Cannot decode this recording. Try a shorter WAV or MP3 file.')
+  }
+}
+$('importAudio').onclick = () => $('file').click()
+$('file').onchange = (event) => {
+  const file = event.target.files[0]
+  event.target.value = ''
+  if (file) processAudio(file)
+}
+
+mic.onclick = async () => {
+  if (recorder) {
+    mic.disabled = true
+    return recorder.stop()
+  }
+  busy(true)
+  let stream
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    recorder = new MediaRecorder(stream)
+    const chunks = []
+    recorder.ondataavailable = (event) => chunks.push(event.data)
+    recorder.onstop = () => {
+      clearInterval(timer)
+      stream.getTracks().forEach((track) => track.stop())
+      const blob = new Blob(chunks, {
+        type: recorder.mimeType || chunks[0]?.type,
+      })
+      recorder = null
+      mic.classList.remove('active')
+      mic.querySelector('b').textContent = 'Record'
+      processAudio(blob)
+    }
+    recorder.start()
+    mic.disabled = false
+    mic.classList.add('active')
+    mic.querySelector('b').textContent = 'Stop'
+    status.textContent = 'Recording…'
+    const started = Date.now()
+    $('timer').textContent = '00:00'
+    timer = setInterval(() => {
+      const seconds = Math.floor((Date.now() - started) / 1000)
+      $('timer').textContent = [Math.floor(seconds / 60), seconds % 60]
+        .map((n) => String(n).padStart(2, '0'))
+        .join(':')
+    }, 500)
+  } catch {
+    stream?.getTracks().forEach((track) => track.stop())
+    recorder = null
+    fail('Microphone unavailable. Check permissions or import audio.')
+  }
+}

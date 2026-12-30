@@ -1,0 +1,131 @@
+body {
+  margin: 0;
+  background: #f2f7f5;
+  color: #103e35;
+  font: 16px/1.5 system-ui;
+}
+main,
+header {
+  max-width: 32rem;
+  margin: auto;
+  padding: 1rem;
+}
+header,
+strong,
+label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+strong {
+  font-size: 26px;
+  letter-spacing: -1px;
+}
+button,
+select,
+textarea,
+a {
+  font: inherit;
+  color: inherit;
+}
+button,
+select {
+  padding: 0.65rem 1rem;
+  border: 0;
+  border-radius: 2rem;
+  background: #def1eb;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+section,
+article {
+  border-radius: 24px;
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+  box-shadow: 0 6px 24px #103e3509;
+}
+section {
+  text-align: center;
+  background: linear-gradient(145deg, #176655, #092e28);
+  color: white;
+}
+select,
+#importAudio {
+  background: #ffffff20;
+}
+option {
+  color: #103e35;
+}
+#mic {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.4rem;
+  margin: 2rem auto 1rem;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  background: white;
+  color: #103e35;
+  box-shadow:
+    0 0 0 9px #ffffff15,
+    0 0 0 18px #ffffff09;
+}
+#mic span {
+  width: 32px;
+  height: 32px;
+  background: #e44942;
+  border-radius: 50%;
+}
+#mic.active span {
+  border-radius: 5px;
+}
+output {
+  display: block;
+  font: 24px monospace;
+  margin: 1.6rem 0 1rem;
+}
+article {
+  background: white;
+}
+h2 {
+  margin: 0;
+  font-size: 19px;
+}
+p {
+  color: #47625c;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+#load {
+  background: #106958;
+  color: white;
+}
+#status:empty {
+  display: none;
+}
+textarea,
+audio {
+  width: 100%;
+  margin: 0.8rem 0;
+  box-sizing: border-box;
+}
+textarea {
+  padding: 0.6rem;
+  border: 1px solid #bdd7ce;
+  border-radius: 10px;
+}
+#mic[hidden],
+[hidden] {
+  display: none;
+}
+@media (max-width: 370px) {
+  label {
+    flex-direction: column;
+  }
+}
