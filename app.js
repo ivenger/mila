@@ -1,11 +1,12 @@
 const $ = (id) => document.getElementById(id)
 const model = $('model')
+const language = $('language')
 const mic = $('mic'),
   load = $('load'),
   status = $('status')
 const transcript = document.querySelector('textarea')
 const audio = document.querySelector('audio')
-let pendingFile
+let lastAudio, pendingFile
 let promptInstall,
   worker,
   recorder,
@@ -32,6 +33,8 @@ $('install').onclick = async () => {
 }
 
 function busy(value) {
+  $('retry').hidden = !lastAudio || !ready || !!pendingFile
+  $('retry').disabled = value
   mic.disabled = value || !ready || !!pendingFile
   $('importAudio').disabled = $('discard').disabled = value
   $('transcribe').hidden = !pendingFile || !ready
@@ -59,6 +62,8 @@ try {
 } catch {}
 transcript.oninput = saveText
 function clearNote() {
+  lastAudio = null
+  $('retry').hidden = true
   if (audio.src) URL.revokeObjectURL(audio.src)
   audio.removeAttribute('src')
   audio.hidden = $('save').hidden = $('note').hidden = true
@@ -80,13 +85,17 @@ function resetModel(message = '') {
   worker?.terminate()
   worker = null
   ready = false
+  $('storageWarning').hidden = true
   load.hidden = false
+  load.textContent =
+    model.value === 'ivrit' ? 'Download ivrit.ai (~760 MB)' : 'Download model'
   $('cancel').hidden = true
   fail(message)
 }
 
-function start() {
+function start(automatic = false) {
   load.hidden = true
+  $('cancel').textContent = 'Cancel loading'
   $('cancel').hidden = false
   busy(true)
   status.textContent = 'Preparing Whisper…'
@@ -98,6 +107,10 @@ function start() {
   worker.onmessage = ({ data }) => {
     if (data.progress) return (status.textContent = data.progress)
     $('cancel').hidden = true
+    if (data.missing)
+      return resetModel(
+        'Model files are no longer on this device. Download again on Wi-Fi.',
+      )
     if (data.error && !ready)
       return resetModel(
         'Model load failed. Try a smaller model or reconnect. ' + data.error,
@@ -109,9 +122,11 @@ function start() {
       status.textContent = pendingFile
         ? 'Ready to transcribe'
         : 'Ready to record'
+      $('storageWarning').hidden = data.cached
       try {
-        localStorage.setItem('mila.' + model.value, 'loaded')
-        localStorage.setItem('mila.model', model.value)
+        if (data.cached) localStorage.setItem('mila.' + model.value, 'loaded')
+        else localStorage.removeItem('mila.' + model.value)
+        localStorage.setItem('mila.model.' + language.value, model.value)
       } catch {}
     } else {
       transcript.value = data.text
@@ -120,22 +135,52 @@ function start() {
     }
     busy(false)
   }
-  worker.postMessage({ model: model.value })
+  worker.postMessage({ model: model.value, automatic })
 }
-load.onclick = start
-$('cancel').onclick = () => resetModel('Loading cancelled.')
+load.onclick = () => start()
+$('cancel').onclick = () =>
+  resetModel('Cancelled. Select a model or reload it to continue.')
 function selectModel() {
   resetModel()
   try {
-    if (localStorage.getItem('mila.' + model.value)) start()
+    if (localStorage.getItem('mila.' + model.value)) start(true)
   } catch {}
 }
 model.onchange = selectModel
+function configureLanguage() {
+  const hebrew = language.value === 'hebrew'
+  const ivrit = model.querySelector('[value="ivrit"]')
+  ivrit.hidden = ivrit.disabled = $('hebrewTip').hidden = !hebrew
+  let preferred = hebrew ? 'ivrit' : 'tiny'
+  try {
+    localStorage.setItem('mila.language', language.value)
+    const previous = localStorage.getItem('mila.model.' + language.value)
+    const legacy = localStorage.getItem('mila.model')
+    const saved = previous || (hebrew ? null : legacy)
+    if (
+      [...model.options].some(
+        (option) => !option.disabled && option.value === saved,
+      )
+    ) {
+      preferred = saved
+    } else if (hebrew && !navigator.onLine) {
+      // Keep downloaded models usable without connectivity.
+      preferred =
+        ['ivrit', 'base', 'small', 'tiny'].find((id) =>
+          localStorage.getItem('mila.' + id),
+        ) || preferred
+    }
+  } catch {}
+  const sameModel = ready && preferred === model.value
+  model.value = preferred
+  if (!sameModel) selectModel()
+}
+language.onchange = configureLanguage
 try {
-  const saved = localStorage.getItem('mila.model')
-  if ([...model.options].some((option) => option.value === saved))
-    model.value = saved
+  if (localStorage.getItem('mila.language') === 'hebrew')
+    language.value = 'hebrew'
 } catch {}
+
 function setFile(file) {
   pendingFile = file
   $('pending').hidden = !file
@@ -194,7 +239,7 @@ if (share) {
       'Could not open the share. Save one recording to Files and tap Import audio.'
   }
 }
-selectModel()
+configureLanguage()
 
 async function processAudio(blob) {
   busy(true)
@@ -209,13 +254,21 @@ async function processAudio(blob) {
         samples[i] += input[i] / buffer.numberOfChannels
     }
     setFile(null)
-    clearNote()
-    audio.src = $('save').href = URL.createObjectURL(blob)
-    $('save').download =
-      blob.name ||
-      'Mila-' + Date.now() + (blob.type.includes('mp4') ? '.m4a' : '.webm')
-    audio.hidden = $('save').hidden = $('note').hidden = false
-    status.textContent = 'Transcribing on this device…'
+    if (lastAudio !== blob) {
+      clearNote()
+      lastAudio = blob
+      audio.src = $('save').href = URL.createObjectURL(blob)
+      $('save').download =
+        blob.name ||
+        'Mila-' + Date.now() + (blob.type.includes('mp4') ? '.m4a' : '.webm')
+      audio.hidden = $('save').hidden = $('note').hidden = false
+    }
+    $('cancel').textContent = 'Cancel transcription'
+    $('cancel').hidden = false
+    status.textContent =
+      model.value === 'ivrit'
+        ? 'Transcribing Hebrew locally. This can take several minutes. Keep Mila open.'
+        : 'Transcribing on this device…'
     worker.postMessage({ samples, language: $('language').value }, [
       samples.buffer,
     ])
@@ -223,6 +276,7 @@ async function processAudio(blob) {
     fail('Cannot decode this recording. Try a shorter WAV or MP3 file.')
   }
 }
+$('retry').onclick = () => processAudio(lastAudio)
 $('importAudio').onclick = () => $('file').click()
 $('file').onchange = (event) => {
   const file = event.target.files[0]

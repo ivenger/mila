@@ -52,11 +52,16 @@
       <label
         >Whisper model
         <select id="model">
-          <option value="tiny">Tiny · ~42 MB</option>
+          <option value="ivrit" hidden disabled>ivrit.ai · ~760 MB</option>
+          <option value="tiny" selected>Tiny · ~42 MB</option>
           <option value="base">Base · ~80 MB</option>
           <option value="small">Small · ~252 MB</option>
         </select>
       </label>
+      <p id="hebrewTip" hidden>
+        For Hebrew, choose ivrit.ai on Wi-Fi. It needs substantial memory. Try
+        Base if Mila slows down or closes.
+      </p>
       <p>
         Larger models can improve accuracy but need more memory and time. Use
         Wi-Fi for downloads. Audio stays on this device. Keep Mila open during
@@ -65,6 +70,10 @@
       <button id="load">Download model</button>
       <button id="cancel" hidden>Cancel loading</button>
       <button id="transcribe" hidden>Transcribe file</button>
+      <p id="storageWarning" hidden>
+        Model loaded for this session only. Free up storage or use a smaller
+        model for offline use.
+      </p>
       <p role="status" id="status"></p>
     </article>
     <article id="note" hidden>
@@ -72,6 +81,7 @@
       <audio controls></audio>
       <a id="save">Save audio</a>
       <textarea dir="auto" aria-label="Transcript" rows="6"></textarea>
+      <button id="retry" hidden>Transcribe again</button>
       <button id="copy">Copy text</button>
       <button id="clear">Delete note</button>
       <p>

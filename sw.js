@@ -1,5 +1,5 @@
 const prefix = 'mila-shell-' + self.registration.scope
-const version = prefix + '1798702213056'
+const version = prefix + '1798702664545'
 const files = [
   './',
   'index.html',
