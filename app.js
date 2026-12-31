@@ -1,4 +1,5 @@
 const $ = (id) => document.getElementById(id)
+const model = $('model')
 const mic = $('mic'),
   load = $('load'),
   status = $('status')
@@ -31,7 +32,11 @@ $('install').onclick = async () => {
 
 function busy(value) {
   mic.disabled = $('importAudio').disabled = value || !ready
-  $('language').disabled = load.disabled = $('clear').disabled = value
+  model.disabled =
+    $('language').disabled =
+    load.disabled =
+    $('clear').disabled =
+      value
 }
 function fail(message) {
   status.textContent = message
@@ -67,25 +72,40 @@ $('copy').onclick = async () => {
   }
 }
 
+function resetModel(message = '') {
+  worker?.terminate()
+  worker = null
+  ready = false
+  load.hidden = false
+  $('cancel').hidden = true
+  fail(message)
+}
+
 function start() {
+  load.hidden = true
+  $('cancel').hidden = false
   busy(true)
   status.textContent = 'Preparing Whisper…'
   worker?.terminate()
   worker = new Worker('./worker.js', { type: 'module' })
   worker.onerror = () => {
-    ready = false
-    load.hidden = false
-    fail('Could not start Whisper. Reload online and try again.')
+    resetModel('Could not start Whisper. Try a smaller model or reload online.')
   }
   worker.onmessage = ({ data }) => {
     if (data.progress) return (status.textContent = data.progress)
+    $('cancel').hidden = true
+    if (data.error && !ready)
+      return resetModel(
+        'Model load failed. Try a smaller model or reconnect. ' + data.error,
+      )
     if (data.error) return fail('Processing failed. ' + data.error)
     if (data.ready) {
       ready = true
       load.hidden = true
       status.textContent = 'Ready to record'
       try {
-        localStorage.setItem('mila.tiny', 'loaded')
+        localStorage.setItem('mila.' + model.value, 'loaded')
+        localStorage.setItem('mila.model', model.value)
       } catch {}
     } else {
       transcript.value = data.text
@@ -94,12 +114,23 @@ function start() {
     }
     busy(false)
   }
-  worker.postMessage({})
+  worker.postMessage({ model: model.value })
 }
 load.onclick = start
+$('cancel').onclick = () => resetModel('Loading cancelled.')
+function selectModel() {
+  resetModel()
+  try {
+    if (localStorage.getItem('mila.' + model.value)) start()
+  } catch {}
+}
+model.onchange = selectModel
 try {
-  if (localStorage.getItem('mila.tiny')) start()
+  const saved = localStorage.getItem('mila.model')
+  if ([...model.options].some((option) => option.value === saved))
+    model.value = saved
 } catch {}
+selectModel()
 
 async function processAudio(blob) {
   busy(true)

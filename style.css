@@ -129,3 +129,10 @@ textarea {
     flex-direction: column;
   }
 }
+article label {
+  margin-top: 1rem;
+  flex-wrap: wrap;
+}
+#model {
+  background: #def1eb;
+}

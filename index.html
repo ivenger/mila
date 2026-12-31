@@ -32,11 +32,21 @@
     </section>
     <article>
       <h2>On-device transcription</h2>
+      <label
+        >Whisper model
+        <select id="model">
+          <option value="tiny">Tiny · ~42 MB</option>
+          <option value="base">Base · ~80 MB</option>
+          <option value="small">Small · ~252 MB</option>
+        </select>
+      </label>
       <p>
-        Whisper Tiny · English and Hebrew<br />Audio stays on this device. Keep
-        Mila open while recording and processing.
+        Larger models can improve accuracy but need more memory and time. Use
+        Wi-Fi for downloads. Audio stays on this device. Keep Mila open during
+        processing.
       </p>
-      <button id="load">Download model (~42 MB)</button>
+      <button id="load">Download model</button>
+      <button id="cancel" hidden>Cancel loading</button>
       <p role="status" id="status"></p>
     </article>
     <article id="note" hidden>
