@@ -5,6 +5,7 @@ const mic = $('mic'),
   status = $('status')
 const transcript = document.querySelector('textarea')
 const audio = document.querySelector('audio')
+let pendingFile
 let promptInstall,
   worker,
   recorder,
@@ -31,7 +32,10 @@ $('install').onclick = async () => {
 }
 
 function busy(value) {
-  mic.disabled = $('importAudio').disabled = value || !ready
+  mic.disabled = value || !ready || !!pendingFile
+  $('importAudio').disabled = $('discard').disabled = value
+  $('transcribe').hidden = !pendingFile || !ready
+  $('transcribe').disabled = value
   model.disabled =
     $('language').disabled =
     load.disabled =
@@ -102,7 +106,9 @@ function start() {
     if (data.ready) {
       ready = true
       load.hidden = true
-      status.textContent = 'Ready to record'
+      status.textContent = pendingFile
+        ? 'Ready to transcribe'
+        : 'Ready to record'
       try {
         localStorage.setItem('mila.' + model.value, 'loaded')
         localStorage.setItem('mila.model', model.value)
@@ -130,6 +136,64 @@ try {
   if ([...model.options].some((option) => option.value === saved))
     model.value = saved
 } catch {}
+function setFile(file) {
+  pendingFile = file
+  $('pending').hidden = !file
+  $('filename').textContent = file
+    ? file.name + ' · ' + (file.size / 1e6).toFixed(2) + ' MB'
+    : ''
+}
+
+function stageFile(file) {
+  if (
+    !file.size ||
+    !(
+      file.type.startsWith('audio/') ||
+      /\.(m4a|mp3|wav|ogg|opus|aac|flac|webm)$/i.test(file.name)
+    )
+  ) {
+    return fail('Choose a nonempty audio file.')
+  }
+  setFile(file)
+  busy(false)
+  status.textContent = ready
+    ? 'Ready to transcribe'
+    : 'Download a model to transcribe this file.'
+}
+$('discard').onclick = () => {
+  setFile(null)
+  fail('')
+}
+$('transcribe').onclick = () => processAudio(pendingFile)
+
+async function receiveShare(id) {
+  const root = new URL('./', location.href)
+  history.replaceState(null, '', root)
+  if (!/^[a-f0-9-]{36}$/.test(id)) throw new Error('Invalid share')
+  const inbox = await caches.open('mila-inbox-' + root.href)
+  const key = new URL('incoming/' + id, root)
+  const response = await inbox.match(key, { ignoreSearch: true })
+  if (!response) throw new Error('Missing share')
+  try {
+    const blob = await response.blob()
+    const name = decodeURIComponent(response.headers.get('X-Filename'))
+    stageFile(new File([blob], name, { type: blob.type }))
+  } finally {
+    await inbox.delete(key, { ignoreSearch: true })
+  }
+}
+
+const share = new URL(location.href).searchParams.get('share')
+if (share) {
+  busy(true)
+  try {
+    await receiveShare(share)
+  } catch {
+    $('help').hidden = false
+    $('help').textContent =
+      'Could not open the share. Save one recording to Files and tap Import audio.'
+  }
+}
 selectModel()
 
 async function processAudio(blob) {
@@ -144,6 +208,7 @@ async function processAudio(blob) {
       for (let i = 0; i < input.length; i++)
         samples[i] += input[i] / buffer.numberOfChannels
     }
+    setFile(null)
     clearNote()
     audio.src = $('save').href = URL.createObjectURL(blob)
     $('save').download =
@@ -162,7 +227,7 @@ $('importAudio').onclick = () => $('file').click()
 $('file').onchange = (event) => {
   const file = event.target.files[0]
   event.target.value = ''
-  if (file) processAudio(file)
+  if (file) stageFile(file)
 }
 
 mic.onclick = async () => {

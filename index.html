@@ -19,7 +19,7 @@
     </p>
     <section>
       <label
-        >Recording language
+        >Audio language
         <select id="language">
           <option value="english">English</option>
           <option value="hebrew">עברית</option>
@@ -27,11 +27,28 @@
       >
       <button id="mic" disabled><span></span> <b>Record</b></button>
       <output id="timer">00:00</output>
-      <button id="importAudio" disabled>Choose audio file</button>
-      <input id="file" hidden type="file" accept="audio/*" />
+      <button id="importAudio">Import audio</button>
+      <input
+        id="file"
+        hidden
+        type="file"
+        accept="audio/*,.m4a,.mp3,.wav,.ogg,.opus,.aac,.flac,.webm"
+      />
     </section>
     <article>
       <h2>On-device transcription</h2>
+      <details>
+        <summary>Import from another app</summary>
+        <p>
+          On Android, share one audio file to installed Mila. If Mila is missing
+          or you use iPhone, choose Share → Save to Files or Downloads, then tap
+          Import audio here. Share the recording itself, not a link.
+        </p>
+      </details>
+      <div id="pending" hidden>
+        <p id="filename" role="status"></p>
+        <button id="discard">Remove file</button>
+      </div>
       <label
         >Whisper model
         <select id="model">
@@ -47,6 +64,7 @@
       </p>
       <button id="load">Download model</button>
       <button id="cancel" hidden>Cancel loading</button>
+      <button id="transcribe" hidden>Transcribe file</button>
       <p role="status" id="status"></p>
     </article>
     <article id="note" hidden>
